@@ -245,6 +245,10 @@ public class HBCIDepotUmsatzJob extends AbstractHBCIJob
 		if (isBLZ75090300(konto)) {
 			return getAktionBLZ75090300(t);
 		}
+		if (isErtrag(t)) {
+			Logger.info("Ertrag wird nicht als Depot-Order importiert.\n" + t.toString());
+			return null;
+		}
 		if (t.transaction_indicator == Transaction.INDICATOR_CORPORATE_ACTION
 				&& t.richtung == Transaction.RICHTUNG_ERHALT) {
 			return DepotAktion.EINBUCHUNG.internal();
@@ -270,13 +274,24 @@ public class HBCIDepotUmsatzJob extends AbstractHBCIJob
 		if ("Verkauf".equalsIgnoreCase(freitext)) {
 			return DepotAktion.VERKAUF.internal();
 		}
-		if ("Dividende".equalsIgnoreCase(freitext)) {
-			Logger.info("BLZ 75090300: Dividende wird nicht als Depot-Order importiert.\n" + t.toString());
+		if (isErtrag(t)) {
+			Logger.info("BLZ 75090300: Ertrag wird nicht als Depot-Order importiert.\n" + t.toString());
 			return null;
 		}
 		Logger.warn("BLZ 75090300: Depotumsatz wird nicht als Order importiert. Freitext: "
 				+ freitext + "\n" + t.toString());
 		return null;
+	}
+
+	/**
+	 * Erträge liefert die Bank wie einen Kauf (Settlement/Clearing, Erhalt),
+	 * sie sind aber keine Order.
+	 */
+	private boolean isErtrag(Transaction t)
+	{
+		String freitext = t.freitext_details == null ? "" : t.freitext_details.trim();
+		return "Dividende".equalsIgnoreCase(freitext)
+				|| "Ausschüttung".equalsIgnoreCase(freitext);
 	}
 
 	private BigDecimal getGesamtbetrag(Konto konto, String aktion, BigDecimal betrag) throws RemoteException
